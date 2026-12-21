@@ -1,0 +1,28 @@
+name: 'Setup Ambiente Node'
+description: 'Descarga el código fuente, configura Node.js y aplica caché de npm'
+
+inputs:
+  node-version:
+    description: 'Versión de Node.js'
+    required: false
+    default: '20'
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Checkout del repositorio
+      uses: actions/checkout@v4
+
+    - name: Configurar Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ inputs.node-version }}
+
+    - name: Restaurar caché de npm
+      uses: actions/cache@v4
+      if: hashFiles('**/package-lock.json') != ''
+      with:
+        path: ~/.npm
+        key: ${{ runner.os }}-node-${{ inputs.node-version }}-${{ hashFiles('**/package-lock.json') }}
+        restore-keys: |
+          ${{ runner.os }}-node-${{ inputs.node-version }}-
