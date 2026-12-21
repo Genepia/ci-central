@@ -28,7 +28,7 @@ jobs:
           node-version: ${{ inputs.node-version }}
 
       - name: Instalar dependencias y correr tests (unit, smoke, e2e)
-      run: |
+run: |
           if [ -f package-lock.json ]; then npm ci; else npm install; fi
           npm run test:unit --if-present
 
