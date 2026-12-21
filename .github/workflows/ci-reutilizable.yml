@@ -28,7 +28,7 @@ jobs:
           node-version: ${{ inputs.node-version }}
 
       - name: Instalar dependencias y correr tests (unit, smoke, e2e)
-run: |
+        run: |
           if [ -f package-lock.json ]; then npm ci; else npm install; fi
           npm run test:unit --if-present
 
@@ -53,7 +53,6 @@ run: |
 
           SMOKE_URL=http://127.0.0.1:3000/health npm run test:smoke --if-present
           npm run test:e2e --if-present
-
 
   build-scan-push:
     needs: pruebas
@@ -105,3 +104,4 @@ run: |
           context: .
           push: true
           tags: ${{ steps.meta.outputs.tags }}
+
