@@ -1,0 +1,86 @@
+name: CI Reutilizable Contenedor
+
+on:
+  workflow_call:
+    inputs:
+      image-name:
+        required: true
+        type: string
+      node-version:
+        required: false
+        type: string
+        default: '20'
+    secrets:
+      GITHUB_TOKEN:
+        required: true
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Preparar entorno y caché
+        uses: Genepia/ci-central/setup-ambiente@main
+        with:
+          node-version: ${{ inputs.node-version }}
+
+      - name: Instalar dependencias y correr tests (unit, smoke, e2e)
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install; fi
+          npm run test:unit --if-present
+          npm run test:smoke --if-present
+          npm run test:e2e --if-present
+
+  build-scan-push:
+    needs: pruebas
+    runs-on: ubuntu-latest
+    steps:
+      - name: Preparar entorno y caché
+        uses: Genepia/ci-central/setup-ambiente@main
+        with:
+          node-version: ${{ inputs.node-version }}
+
+      - name: Generar metadatos de imagen (Git SHA)
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ inputs.image-name }}
+          tags: |
+            type=sha,format=short
+
+      - name: Configurar Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build local de imagen
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: ${{ steps.meta.outputs.tags }}
+
+      - name: Escaneo de vulnerabilidades con Trivy
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: ${{ steps.meta.outputs.tags }}
+          format: 'table'
+          exit-code: '1'
+          ignore-unfixed: true
+          vuln-type: 'os,library'
+          severity: 'CRITICAL'
+
+      - name: Login en GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publicar imagen en GHCR
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
